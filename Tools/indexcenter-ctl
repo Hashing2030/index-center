@@ -1,0 +1,38 @@
+#!/bin/bash
+# Read or drive the running 索引中心 app through its localhost JSON API.
+set -euo pipefail
+
+PORTFILE="$HOME/Library/Application Support/IndexCenter/automation.port"
+if [[ ! -f "$PORTFILE" ]]; then
+  echo "索引中心还没有运行，或自动化接口没有启动（找不到 $PORTFILE）。" >&2
+  exit 1
+fi
+
+PORT="$(cat "$PORTFILE")"
+BASE="http://127.0.0.1:${PORT}"
+
+case "${1:-state}" in
+  state)
+    curl -fsS "$BASE/state"
+    ;;
+  schema)
+    curl -fsS "$BASE/schema"
+    ;;
+  health)
+    curl -fsS "$BASE/health"
+    ;;
+  command)
+    shift
+    if [[ "$#" -eq 0 ]]; then
+      echo '用法：indexcenter-ctl command '\''{"action":"openLocation","location":"downloads"}'\''' >&2
+      exit 2
+    fi
+    curl -fsS -X POST "$BASE/command" \
+      -H 'Content-Type: application/json' \
+      --data-binary "$*"
+    ;;
+  *)
+    echo "用法：$0 [state|schema|health|command <JSON>]" >&2
+    exit 2
+    ;;
+esac
