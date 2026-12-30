@@ -7,6 +7,8 @@ struct RootView: View {
     @EnvironmentObject private var store: LibraryStore
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     private let quickLook = QuickLookPreviewController.shared
+    private let contentIndex = ContentIndexStore.shared
+    @State private var isContentSearchPresented = false
 
     private var isSearching: Bool {
         !store.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -23,6 +25,14 @@ struct RootView: View {
                 .searchable(text: $store.searchText, placement: .toolbar, prompt: "搜索")
                 .toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
+                        Button {
+                            isContentSearchPresented = true
+                        } label: {
+                            Image(systemName: "doc.text.magnifyingglass")
+                        }
+                        .help("文档内容搜索")
+                        .accessibilityLabel("文档内容搜索")
+
                         Button {
                             store.fullReload()
                         } label: {
@@ -48,6 +58,7 @@ struct RootView: View {
         .onAppear {
             store.start()
             quickLook.attach(to: store)
+            contentIndex.attach(to: store)
             AutomationServer.shared.start(store: store)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -55,6 +66,11 @@ struct RootView: View {
         }
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             store.handleSpotlightActivity(activity)
+        }
+        .sheet(isPresented: $isContentSearchPresented) {
+            ContentSearchView()
+                .environmentObject(store)
+                .environmentObject(contentIndex)
         }
         .sheet(item: $store.moveCandidate) { item in
             DestinationPickerView(item: item)

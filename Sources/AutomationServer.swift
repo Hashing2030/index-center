@@ -212,7 +212,11 @@ enum AutomationAPI {
                 ["action": "refresh", "full": "true | false（可选，默认 false）"],
                 ["action": "openExternal", "id": "条目 id"],
                 ["action": "revealInFinder", "id": "条目 id"],
-                ["action": "dismissDialogs"]
+                ["action": "dismissDialogs"],
+                ["action": "contentSearch", "query": "文档内容的自然语言描述"],
+                ["action": "clearContentSearch"],
+                ["action": "startContentIndex"],
+                ["action": "setContentAutoUpdate", "enabled": "true | false"]
             ]
         ]
     }
@@ -259,6 +263,8 @@ enum AutomationAPI {
             "preview": ["visible": QuickLookPreviewController.shared.isPanelVisible],
             "dialogs": dialogs(store),
             "lastMoveUndo": lastMoveUndo(store),
+            "contentIndex": contentIndexState(),
+            "contentSearch": contentSearchState(store: store),
             "stats": [
                 "indexedNodes": store.nodes.count,
                 "isScanning": store.isScanning,
@@ -273,6 +279,52 @@ enum AutomationAPI {
         }
 
         return state
+    }
+
+    private static func contentIndexState() -> [String: Any] {
+        let content = ContentIndexStore.shared
+        var index: [String: Any] = [
+            "available": content.hasKey,
+            "autoUpdate": content.autoUpdate,
+            "model": ContentIndexStore.model,
+            "isIndexing": content.isIndexing,
+            "processedFiles": content.processedFiles,
+            "totalFiles": content.totalFiles,
+            "newFiles": content.newFiles,
+            "changedFiles": content.changedFiles,
+            "unchangedFiles": content.unchangedFiles,
+            "removedFiles": content.removedFiles,
+            "newEmbeddings": content.newEmbeddings,
+            "documentCount": content.documentCount,
+            "chunkCount": content.chunkCount,
+            "currentFile": content.currentFileName ?? NSNull(),
+            "lastError": content.lastError ?? NSNull()
+        ]
+        index["lastIndexedAt"] = content.lastIndexedAt.map { isoFormatter.string(from: $0) } ?? NSNull()
+        return index
+    }
+
+    private static func contentSearchState(store: LibraryStore) -> [String: Any] {
+        let content = ContentIndexStore.shared
+        let results: [[String: Any]] = content.searchResults.map { hit in
+            var row: [String: Any] = [
+                "fileId": hit.fileID,
+                "score": hit.score,
+                "snippet": hit.snippet
+            ]
+            if let item = store.nodes[hit.fileID] {
+                row["file"] = itemDict(item, store: store)
+            }
+            return row
+        }
+        var search: [String: Any] = [
+            "query": content.searchQuery,
+            "isSearching": content.isSearching,
+            "results": results
+        ]
+        search["error"] = content.searchError ?? NSNull()
+        search["lastSearchAt"] = content.lastSearchAt.map { isoFormatter.string(from: $0) } ?? NSNull()
+        return search
     }
 
     static func execute(_ command: [String: Any], store: LibraryStore) -> [String: Any] {
@@ -456,6 +508,37 @@ enum AutomationAPI {
             store.operationError = nil
             store.spotlightNotice = nil
             ok = true
+
+        case "contentSearch":
+            let content = ContentIndexStore.shared
+            content.searchQuery = command["query"] as? String ?? ""
+            content.search()
+            if !content.isSearching, let error = content.searchError {
+                errorMessage = error
+            } else {
+                ok = true
+            }
+
+        case "clearContentSearch":
+            ContentIndexStore.shared.clearSearch()
+            ok = true
+
+        case "startContentIndex":
+            let content = ContentIndexStore.shared
+            content.startUpdate()
+            if !content.isIndexing, let error = content.lastError {
+                errorMessage = error
+            } else {
+                ok = true
+            }
+
+        case "setContentAutoUpdate":
+            if let enabled = command["enabled"] as? Bool {
+                ContentIndexStore.shared.autoUpdate = enabled
+                ok = true
+            } else {
+                errorMessage = "setContentAutoUpdate 需要布尔值 enabled。"
+            }
 
         default:
             errorMessage = "未知 action。可先 GET /schema 查看全部命令。"

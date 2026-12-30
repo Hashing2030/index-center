@@ -307,6 +307,26 @@ final class LibraryStore: ObservableObject {
         selectedID = nil
     }
 
+    /// Navigates the main window to a result from content search (or any other
+    /// external list), selecting files that live inside a browsable folder.
+    func revealInApp(_ item: IndexItem) {
+        if item.isRoot {
+            openLocation(item.location)
+            return
+        }
+        if item.canBrowse {
+            openFolder(item)
+            return
+        }
+        if !searchText.isEmpty { searchText = "" }
+        if searchFilter != .all { searchFilter = .all }
+        let chain = ancestorChain(for: item)
+        section = .location(item.location)
+        path = Array(chain.dropLast())
+        selectedID = item.id
+        isInspectorPresented = true
+    }
+
     func goBack() {
         guard path.count > 1 else { return }
         path.removeLast()
