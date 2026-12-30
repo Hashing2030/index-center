@@ -42,7 +42,7 @@ struct ContentSearchView: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text("连接 OhMyGPT")
                     .font(.system(size: 12.5, weight: .semibold))
-                Text("API Key 只保存在这台 Mac 的钥匙串。只上传文档正文用于计算向量；不上传图片，不做 OCR。")
+                Text("API Key 只保存在这台 Mac 的钥匙串。图片文字用本机 Vision OCR 识别；只把文字用于向量，不上传图片本身，也不做图片描述。")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -107,7 +107,7 @@ struct ContentSearchView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Text("只索引文档正文（Markdown、TXT、PDF 文本层、Word 等）。图片、扫描件不做 OCR。首次建立索引后，只处理新增或内容变化的文件；重命名、移动、打开或预览不会重新请求云端。")
+                Text("索引文档正文（Markdown、TXT、PDF 文本层、Word 等）和图片文字（本机 Vision OCR，原图不上传）；扫描版 PDF 暂不做 OCR。首次建立索引后，只处理新增或内容变化的文件；重命名、移动、打开或预览不会重新请求云端。")
                     .font(.system(size: 10.5))
                     .foregroundStyle(Color.secondary.opacity(0.9))
                     .fixedSize(horizontal: false, vertical: true)
@@ -130,7 +130,8 @@ struct ContentSearchView: View {
             return "尚未建立内容索引。"
         }
         let date = content.lastIndexedAt.map { Fmt.modified($0) } ?? "—"
-        return "已索引 \(content.documentCount.formatted()) 份文档 · \(content.chunkCount.formatted()) 段 · 上次 \(date)"
+        let empty = content.emptyFiles > 0 ? " · \(content.emptyFiles.formatted()) 个无可索引文字" : ""
+        return "已索引 \(content.documentCount.formatted()) 份文件 · \(content.chunkCount.formatted()) 段\(empty) · 上次 \(date)"
     }
 
     private var indexProgressLine: String {

@@ -33,6 +33,7 @@ final class ContentIndexStore: ObservableObject {
     @Published private(set) var removedFiles = 0
     @Published private(set) var newEmbeddings = 0
     @Published private(set) var reusedChunks = 0
+    @Published private(set) var emptyFiles = 0
     @Published private(set) var documentCount = 0
     @Published private(set) var chunkCount = 0
     @Published private(set) var lastIndexedAt: Date?
@@ -53,6 +54,11 @@ final class ContentIndexStore: ObservableObject {
     private var needsUpdateAfterCurrent = false
 
     private init() {
+        if ProcessInfo.processInfo.environment["INDEXCENTER_DISABLE_CLOUD"] == "1" {
+            self.hasKey = false
+            self.autoUpdate = false
+            return
+        }
         self.hasKey = OhMyGPTKeychain.loadAPIKey() != nil
         self.autoUpdate = UserDefaults.standard.bool(forKey: Self.autoUpdateDefaultsKey)
         if let database = try? ContentIndexDatabase(path: Self.databasePath) {
@@ -135,6 +141,7 @@ final class ContentIndexStore: ObservableObject {
         removedFiles = 0
         newEmbeddings = 0
         reusedChunks = 0
+        emptyFiles = 0
         currentFileName = nil
         lastError = nil
         needsUpdateAfterCurrent = false
@@ -202,14 +209,13 @@ final class ContentIndexStore: ObservableObject {
         removedFiles = summary.removedFiles
         newEmbeddings = summary.newEmbeddings
         reusedChunks = summary.reusedChunks
+        emptyFiles = summary.emptyFiles
         documentCount = summary.documentCount
         chunkCount = summary.chunkCount
         lastIndexedAt = Date()
         currentFileName = nil
         if !summary.failedFiles.isEmpty {
             lastError = "有 \(summary.failedFiles.count) 个文件无法抽取正文或建立向量，已跳过：\(summary.failedFiles.prefix(3).joined(separator: "、"))。"
-        } else if summary.emptyFiles > 0 {
-            lastError = "\(summary.emptyFiles) 个文件没有可抽取的文字（扫描版 PDF 或空文档，不做 OCR），已记录但不参与内容搜索。"
         } else {
             lastError = nil
         }

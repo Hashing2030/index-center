@@ -1,13 +1,15 @@
 import Foundation
 import PDFKit
 import CryptoKit
+import Vision
+import ImageIO
 
 enum ContentExtractor {
-    static let supportedKinds: Set<FileKind> = [.markdown, .text, .pdf, .document]
+    static let supportedKinds: Set<FileKind> = [.markdown, .text, .pdf, .document, .image]
     static let maxFileBytes: Int64 = 60_000_000
     static let maxCharacters = 300_000
     static let maxPDFPages = 200
-    static let version = 1
+    static let version = 2
 
     static func candidates(from allIDs: [String], nodes: [String: IndexItem]) -> [IndexItem] {
         SpotlightIndexer.candidates(from: allIDs, nodes: nodes).filter { item in
@@ -19,8 +21,8 @@ enum ContentExtractor {
         supportedKinds.contains(item.kind) && item.sizeBytes <= maxFileBytes
     }
 
-    /// Extracts text only. Images, scanned PDFs and other binary formats return
-    /// nil because this feature intentionally has no OCR or image recognition.
+    /// Extracts text only. Images use local macOS Vision OCR (no cloud image
+    /// upload); scanned PDFs are not OCRed yet and return nil when no text layer exists.
     static func extract(url: URL, kind: FileKind) throws -> String? {
         let text: String?
         switch kind {
@@ -32,6 +34,8 @@ enum ContentExtractor {
             text = extractPDF(url: url)
         case .document:
             text = extractWithTextutil(url: url)
+        case .image:
+            text = extractImageOCR(url: url)
         default:
             text = nil
         }
@@ -73,6 +77,36 @@ enum ContentExtractor {
         } catch {
             return nil
         }
+    }
+
+    /// Local, free OCR for screenshot/photo text. The original image never
+    /// leaves the Mac; only the recognized text can reach the text-embedding API.
+    private static func extractImageOCR(url: URL) -> String? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: 3000
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            return nil
+        }
+
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = true
+        request.automaticallyDetectsLanguage = true
+        request.recognitionLanguages = ["zh-Hans", "zh-Hant", "en-US"]
+        let handler = VNImageRequestHandler(cgImage: image, orientation: .up, options: [:])
+        do {
+            try handler.perform([request])
+        } catch {
+            return nil
+        }
+        let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+        let text = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
     }
 }
 

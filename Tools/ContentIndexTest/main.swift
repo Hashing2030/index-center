@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 let fileManager = FileManager.default
 let relBase = "__IndexCenterContentTest__-\(getpid())"
@@ -186,8 +187,27 @@ func run() async throws {
     print("CONTENT deleted file was removed")
 
     let imageURL = root.appendingPathComponent("picture.png")
+    let imageSource = NSImage(size: NSSize(width: 700, height: 240))
+    imageSource.lockFocus()
+    NSColor.white.setFill()
+    NSRect(x: 0, y: 0, width: 700, height: 240).fill()
+    let attributes: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 40, weight: .medium),
+        .foregroundColor: NSColor.black
+    ]
+    "HELLO OCR 2026 预算".draw(at: NSPoint(x: 30, y: 90), withAttributes: attributes)
+    imageSource.unlockFocus()
+    let bitmap = NSBitmapImageRep(data: imageSource.tiffRepresentation!)!
+    try bitmap.representation(using: .png, properties: [:])!.write(to: imageURL)
     let image = makeItem(url: imageURL, id: "downloads::\(relBase)/picture.png", kind: .image)
-    guard !ContentExtractor.supports(image) else { fail("image should not be eligible for text content indexing") }
+    guard ContentExtractor.supports(image) else { fail("image should now be eligible for local OCR text indexing") }
+    let recognized = try ContentExtractor.extract(url: imageURL, kind: .image) ?? ""
+    guard recognized.contains("OCR") || recognized.contains("预算") || recognized.contains("2026") else {
+        fail("local Vision OCR did not recognize the generated image text")
+    }
+    print("CONTENT local Vision OCR text recognized")
+    let audio = makeItem(url: root.appendingPathComponent("sound.m4a"), id: "downloads::\(relBase)/sound.m4a", kind: .audio)
+    guard !ContentExtractor.supports(audio) else { fail("audio should not be eligible for text content indexing") }
     try? fileManager.removeItem(at: root)
     print("CONTENT TEST PASSED")
 }

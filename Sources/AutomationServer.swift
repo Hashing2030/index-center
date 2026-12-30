@@ -295,6 +295,7 @@ enum AutomationAPI {
             "unchangedFiles": content.unchangedFiles,
             "removedFiles": content.removedFiles,
             "newEmbeddings": content.newEmbeddings,
+            "emptyFiles": content.emptyFiles,
             "documentCount": content.documentCount,
             "chunkCount": content.chunkCount,
             "currentFile": content.currentFileName ?? NSNull(),
