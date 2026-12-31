@@ -6,11 +6,11 @@
 
 一个原生 macOS 本地资料中心：把「下载、桌面、文稿」整理成清晰的列表，支持搜索、空格 Quick Look、新建／重命名／移动／删除文件夹，并按目录缓存实现增量索引。它还能用 OhMyGPT 的文本向量搜索文档正文的大概内容。它同时提供只监听本机的 JSON 接口，让 AI 直接读取完整页面状态并执行操作，不需要靠截图猜界面。
 
-> 当前版本：1.2.0（Apple Silicon / macOS 14 及以上）。应用为本地构建的 ad-hoc 签名版本，未做 Apple 公证。除开启“文档内容搜索”后向 OhMyGPT 发送文档正文或 OCR 文本外，应用没有遥测或远程服务。
+> 当前版本：1.2.1（Apple Silicon / macOS 14 及以上）。应用为本地构建的 ad-hoc 签名版本，未做 Apple 公证。除开启“文档内容搜索”后向 OhMyGPT 发送文档正文或 OCR 文本外，应用没有遥测或远程服务。
 
 ## 下载安装
 
-- 到 [Releases](https://github.com/Hashing2030/index-center/releases/latest) 下载 `IndexCenter-1.2.0-arm64.dmg`。
+- 到 [Releases](https://github.com/Hashing2030/index-center/releases/latest) 下载 `IndexCenter-1.2.1-arm64.dmg`。
 - 打开 DMG，把「索引中心.app」拖进 `Applications`。
 - 首次打开若被 Gatekeeper 拦住，请在访达里右键应用选择「打开」，或到「系统设置 → 隐私与安全性」点「仍要打开」。只有在信任来源时才这样做。
 - 第一次扫描会请求访问「下载、桌面、文稿」。拒绝后对应位置会显示读取错误，可在系统设置里重新授权。
@@ -35,7 +35,7 @@
 
 在工具栏点击“文档内容搜索”，把 OhMyGPT API Key 填进面板；Key 存在 macOS 钥匙串的 `org.indexcenter.ohmygpt` / `apiKey`，不写入仓库或偏好设置。保存后点“建立内容索引”。
 
-- 索引文档正文和图片中的文字：Markdown、TXT、PDF 文本层、Word、RTF、ODT 等（PDF 用 PDFKit，Word/RTF/ODT 经系统 `textutil` 抽取）；图片用 macOS **本地 Vision OCR** 识别中英文字，原图不上传，不做图片描述或“以图搜图”。音频、视频、压缩包不进去；扫描版 PDF 目前仍不做 OCR，没有文本层时会被记录为空。
+- 索引文档正文和截图/文字图片中的文字：Markdown、TXT、PDF 文本层、Word、RTF、ODT 等（PDF 用 PDFKit，Word/RTF/ODT 经系统 `textutil` 抽取）；图片用 macOS **本地 Vision OCR** 识别中英文字，原图不上传，不做图片描述或“以图搜图”。带相机 EXIF/TIFF 元数据（厂商、机型、镜头、曝光、焦距、ISO、GPS 等）或以 `L####` 命名的相机照片会自动跳过 OCR，不进入内容索引；截图和普通文字图片仍继续 OCR。音频、视频、压缩包不进去；扫描版 PDF 目前仍不做 OCR，没有文本层时会被记录为空。
 - 通过 `https://api.ohmygpt.com/v1/embeddings` 调用 `cohere/embed-v5.0-fast`。只发送文档正文或 OCR 识别出的文字分块，不发送图片本身或文件名列表；该云端功能默认关闭，保存 Key 并点建立索引后才开始。
 - 正文按约 700 字（80 字重叠）切块，文件记录用原始文件 SHA-256，片段用文本哈希；索引和向量保存在 `~/Library/Application Support/IndexCenter/content-index.sqlite`。
 - 首次建立后默认开启“自动增量”：启动、FSEvents 变化和手动“更新内容索引”都只处理新增或内容变化（size/mtime 或内容哈希变化）的文档与图片；只被打开、Quick Look 预览、重命名或移动但内容未变时，不重新 OCR、不重新请求云端 embedding，已有段落向量直接复用。修改文件时也只向量化新增/变化片段。

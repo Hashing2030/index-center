@@ -13,12 +13,51 @@ enum ContentExtractor {
 
     static func candidates(from allIDs: [String], nodes: [String: IndexItem]) -> [IndexItem] {
         SpotlightIndexer.candidates(from: allIDs, nodes: nodes).filter { item in
-            !item.isDirectory && !item.isPackage && supports(item)
+            guard !item.isDirectory, !item.isPackage, supports(item) else { return false }
+            if item.kind == .image && isCameraPhoto(name: item.name, url: item.url) { return false }
+            return true
         }
     }
 
     static func supports(_ item: IndexItem) -> Bool {
         supportedKinds.contains(item.kind) && item.sizeBytes <= maxFileBytes
+    }
+
+    /// Camera-roll photos are not useful OCR targets: their EXIF/TIFF metadata
+    /// identifies them and OCR tends to produce noise. Screenshots have no
+    /// camera Make/Model/lens/exposure fields and stay eligible.
+    static func isCameraPhoto(name: String, url: URL? = nil) -> Bool {
+        if name.range(of: #"^L\d+"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            return true
+        }
+        guard let url,
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? NSDictionary else {
+            return false
+        }
+        if let tiff = properties[kCGImagePropertyTIFFDictionary] as? NSDictionary,
+           let make = tiff[kCGImagePropertyTIFFMake] as? String, !make.trimmingCharacters(in: .whitespaces).isEmpty {
+            return true
+        }
+        if let tiff = properties[kCGImagePropertyTIFFDictionary] as? NSDictionary,
+           let model = tiff[kCGImagePropertyTIFFModel] as? String, !model.trimmingCharacters(in: .whitespaces).isEmpty {
+            return true
+        }
+        if let gps = properties[kCGImagePropertyGPSDictionary] as? NSDictionary, gps.count > 0 {
+            return true
+        }
+        if let exif = properties[kCGImagePropertyExifDictionary] as? NSDictionary {
+            let cameraFields: [CFString] = [
+                kCGImagePropertyExifLensModel,
+                kCGImagePropertyExifFNumber,
+                kCGImagePropertyExifExposureTime,
+                kCGImagePropertyExifFocalLenIn35mmFilm,
+                kCGImagePropertyExifISOSpeedRatings,
+                kCGImagePropertyExifDateTimeOriginal
+            ]
+            if cameraFields.contains(where: { exif[$0] != nil }) { return true }
+        }
+        return false
     }
 
     /// Extracts text only. Images use local macOS Vision OCR (no cloud image

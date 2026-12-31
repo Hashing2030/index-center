@@ -42,7 +42,7 @@ struct ContentSearchView: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text("连接 OhMyGPT")
                     .font(.system(size: 12.5, weight: .semibold))
-                Text("API Key 只保存在这台 Mac 的钥匙串。图片文字用本机 Vision OCR 识别；只把文字用于向量，不上传图片本身，也不做图片描述。")
+                Text("API Key 只保存在这台 Mac 的钥匙串。只对截图和文字图片用本机 Vision OCR 识别；带相机信息的照片和 L#### 相机照片会跳过。只把文字用于向量，不上传图片本身，也不做图片描述。")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -107,7 +107,7 @@ struct ContentSearchView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Text("索引文档正文（Markdown、TXT、PDF 文本层、Word 等）和图片文字（本机 Vision OCR，原图不上传）；扫描版 PDF 暂不做 OCR。首次建立索引后，只处理新增或内容变化的文件；重命名、移动、打开或预览不会重新请求云端。")
+                Text("索引文档正文（Markdown、TXT、PDF 文本层、Word 等）和图片文字（本机 Vision OCR，原图不上传）。带相机 EXIF/TIFF 信息或 L#### 命名的照片自动跳过；扫描版 PDF 暂不做 OCR。首次建立索引后，只处理新增或内容变化的文件；重命名、移动、打开或预览不会重新请求云端。")
                     .font(.system(size: 10.5))
                     .foregroundStyle(Color.secondary.opacity(0.9))
                     .fixedSize(horizontal: false, vertical: true)

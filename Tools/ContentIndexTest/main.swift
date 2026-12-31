@@ -206,6 +206,13 @@ func run() async throws {
         fail("local Vision OCR did not recognize the generated image text")
     }
     print("CONTENT local Vision OCR text recognized")
+    guard ContentExtractor.isCameraPhoto(name: "L1001384.JPG") else {
+        fail("L-prefixed camera photo should be excluded from OCR")
+    }
+    guard !ContentExtractor.isCameraPhoto(name: "Screenshot 2026-12-27.png", url: imageURL) else {
+        fail("screenshot without camera metadata should remain OCR eligible")
+    }
+    print("CONTENT camera photo exclusion OK")
     let audio = makeItem(url: root.appendingPathComponent("sound.m4a"), id: "downloads::\(relBase)/sound.m4a", kind: .audio)
     guard !ContentExtractor.supports(audio) else { fail("audio should not be eligible for text content indexing") }
     try? fileManager.removeItem(at: root)
